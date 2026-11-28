@@ -252,6 +252,8 @@ rsp.pretend-script = (d, lib, f) ->
       catch e
 
 rsp.prop = legacy: {webkitStorageInfo: true}
+# read `w[k]`: {v} if it could be read, null if reading it throws ( see `_exports` )
+rsp.peek = (w, k) -> try {v: w[k]} catch e => null
 rsp.id = (o) ->
   path = o.path or if o.type == \js => \index.min.js else if o.type == \css => \index.min.css else \index.html
   o.id or o.url or "#{if o.ns => "#{o.ns}:" else ''}#{o.name}@#{o.version or 'main'}:#path"
@@ -369,7 +371,12 @@ rsp.prototype = Object.create(Object.prototype) <<<
         lib.prop = Object.fromEntries [[k,null] for k of fprop]
       else
         att1 = Object.fromEntries(Reflect.ownKeys(iw).filter(->!rsp.prop.legacy[it]).map -> [it, true])
-        for k of att1 => hash[k] = iw[k]
+        # some properties throw when read: `localStorage` / `sessionStorage` in a document whose
+        # storage is denied ( an iframe with third-party storage blocked, a page in about:blank ), and
+        # then nothing loads. they are the platform's own, never what a library added, so leave them
+        # out of the diff.
+        unreadable = {}
+        for k of att1 => if (r = rsp.peek iw, k) => hash[k] = r.v else unreadable[k] = true
         # TODO use this to guarantee a global scope??
         # iw.run = function(code) { (new Function(code))(); }; iw.run(code);
         try
@@ -398,8 +405,9 @@ rsp.prototype = Object.create(Object.prototype) <<<
           throw e
         att2 = Object.fromEntries(Reflect.ownKeys(iw).filter(->!rsp.prop.legacy[it]).map -> [it, true])
         for k of att2 =>
-          if iw[k] == hash[k] or (k in <[NaN]>) => continue
-          fprop[k] = iw[k]
+          if unreadable[k] or !(r = rsp.peek iw, k) => continue
+          if r.v == hash[k] or (k in <[NaN]>) => continue
+          fprop[k] = r.v
           # TODO how to determine if it's export only or loaded successfully?
           # may need additional flag
           lib.prop[k] = null

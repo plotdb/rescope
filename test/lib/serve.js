@@ -36,7 +36,8 @@ async function serve() {
     if (!file) { res.writeHead(404); return res.end('not found'); }
     fs.readFile(file, (e, body) => {
       if (e) { res.writeHead(404); return res.end('not found'); }
-      const head = {'content-type': MIME[path.extname(file)] || 'application/octet-stream'};
+      // ACAO for the page loaded into about:blank ( origin null ) - as the real library servers do
+      const head = {'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'access-control-allow-origin': '*'};
       if (POLICY[url]) head['content-security-policy'] = POLICY[url];
       res.writeHead(200, head);
       res.end(body);

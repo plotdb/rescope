@@ -363,6 +363,17 @@ rsp.prop = {
     webkitStorageInfo: true
   }
 };
+rsp.peek = function(w, k){
+  var e;
+  try {
+    return {
+      v: w[k]
+    };
+  } catch (e$) {
+    e = e$;
+    return null;
+  }
+};
 rsp.id = function(o){
   var path;
   path = o.path || (o.type === 'js'
@@ -554,7 +565,7 @@ rsp.prototype = (ref$ = Object.create(Object.prototype), ref$.peekScope = functi
   }
   return results$;
 }, ref$._exports = function(libs, idx, ctx){
-  var lib, ref$, hash, fprop, iw, k, att1, ev, e, att2, results$ = [];
+  var lib, ref$, hash, fprop, iw, k, att1, unreadable, r, ev, e, att2, results$ = [];
   idx == null && (idx = 0);
   ctx == null && (ctx = {});
   if (!(lib = libs[idx])) {
@@ -584,8 +595,13 @@ rsp.prototype = (ref$ = Object.create(Object.prototype), ref$.peekScope = functi
       }).map(function(it){
         return [it, true];
       }));
+      unreadable = {};
       for (k in att1) {
-        hash[k] = iw[k];
+        if (r = rsp.peek(iw, k)) {
+          hash[k] = r.v;
+        } else {
+          unreadable[k] = true;
+        }
       }
       try {
         ev = function(){
@@ -614,10 +630,13 @@ rsp.prototype = (ref$ = Object.create(Object.prototype), ref$.peekScope = functi
         return [it, true];
       }));
       for (k in att2) {
-        if (iw[k] === hash[k] || k === 'NaN') {
+        if (unreadable[k] || !(r = rsp.peek(iw, k))) {
           continue;
         }
-        fprop[k] = iw[k];
+        if (r.v === hash[k] || k === 'NaN') {
+          continue;
+        }
+        fprop[k] = r.v;
         lib.prop[k] = null;
       }
     }

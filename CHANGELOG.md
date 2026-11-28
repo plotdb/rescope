@@ -1,5 +1,15 @@
 # Change Logs
 
+## v5.1.2
+
+ - fix bug: where storage is denied ( an iframe with third-party storage blocked, a page in about:blank ),
+   every library loaded through the peek failed with `SecurityError: Failed to read the 'localStorage'
+   property`. the peek reads each property of its window before and after running the library to find
+   what it added, and reading `localStorage` / `sessionStorage` there throws. properties that throw are
+   now left out of that diff ( `rsp.peek` ) - they are the platform's own.
+ - test: libraries load through the peek on a page where reading `localStorage` throws.
+
+
 ## v5.1.1
 
  - fix bug: `scope: 'with'` didn't apply to a context made without a mode. `load` used the proxy it

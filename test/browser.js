@@ -186,6 +186,24 @@ async function run() {
       await page.close();
     }
 
+    // ---- storage denied -----------------------------------------------------------------------------
+    // the peek reads every property of its window to see what a library added. where storage is
+    // denied, reading `localStorage` throws - a page in about:blank here; for real, a view in a host's
+    // iframe with third-party storage blocked - and that used to fail every library loaded through
+    // the peek. the peek iframe shares the page's origin, so the peek itself still works.
+    group('storage denied');
+    {
+      const page = await browser.newPage();
+      const html = await (await fetch(base + '/')).text();
+      await page.setContent(html.replace(/<head>/i, `<head><base href="${base}/">`), {waitUntil: 'load'});
+      await page.waitForFunction(() => typeof window.loadAll === 'function', null, {timeout: TIMEOUT});
+      const denied = await page.evaluate(() => { try { localStorage; return 'readable' } catch (e) { return e.name } });
+      eq(denied, 'SecurityError', 'reading localStorage throws on the page');
+      const r = await call(page, 'loadAll', {});
+      checkLibs(r, 'storage denied');
+      await page.close();
+    }
+
     // ---- the derived key set ------------------------------------------------------------------------
     group('native key set');
     {
