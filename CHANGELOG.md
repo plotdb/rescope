@@ -1,5 +1,15 @@
 # Change Logs
 
+## v5.1.3
+
+ - fix bug: `load( libs, ctx, forceFetch = true )` refetched the code but handed back the exports of
+   the previous run, so an updated library never took effect without restarting. it now runs the new
+   code. the cached lib is reset only after the code arrives, so a failed refetch keeps the old one.
+ - add `purge( libs )`: drop cached libs ( id, lib object or a list; all of this loader's when omitted )
+   so the next `load` fetches and runs them again.
+ - test: an updated library through `forceFetch` and `purge`, in both scopes.
+
+
 ## v5.1.2
 
  - fix bug: where storage is denied ( an iframe with third-party storage blocked, a page in about:blank ),

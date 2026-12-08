@@ -527,6 +527,25 @@ rsp.prototype = (ref$ = Object.create(Object.prototype), ref$.peekScope = functi
     return that;
   }
   return this._cache[o.id] = rsp.cache(o);
+}, ref$.purge = function(libs){
+  var res$, k, i$, ref$, len$, o, id;
+  if (!(libs != null)) {
+    res$ = [];
+    for (k in this._cache) {
+      res$.push(k);
+    }
+    libs = res$;
+  }
+  for (i$ = 0, len$ = (ref$ = Array.isArray(libs)
+    ? libs
+    : [libs]).length; i$ < len$; ++i$) {
+    o = ref$[i$];
+    id = typeof o === 'string'
+      ? o
+      : o.id || rsp.id(o);
+    delete this._cache[id];
+    delete rsp._cache[id];
+  }
 }, ref$.ifr = function(){
   var that, ifr, ref$;
   if (that = this.iframe) {
@@ -793,7 +812,7 @@ rsp.prototype = (ref$ = Object.create(Object.prototype), ref$.peekScope = functi
       return Promise.resolve(ctx);
     }
     ps = libs.map(function(lib){
-      var ref;
+      var ref, reset;
       if ((lib.code || lib.gen) && !forceFetch) {
         if (!lib.url && !lib.resolvedUrl) {
           lib.resolvedUrl = this$._url(lib);
@@ -801,8 +820,18 @@ rsp.prototype = (ref$ = Object.create(Object.prototype), ref$.peekScope = functi
         return Promise.resolve();
       }
       ref = this$._ref(lib);
+      reset = function(){
+        var i$, ref$, len$, k;
+        if (forceFetch) {
+          for (i$ = 0, len$ = (ref$ = ['gen', 'fprop', 'prop', 'propIniting', 'propCached']).length; i$ < len$; ++i$) {
+            k = ref$[i$];
+            delete lib[k];
+          }
+        }
+      };
       if (ref.then) {
         return ref.then(function(it){
+          reset();
           lib.code = it.content;
           return this$.cache((lib.id = undefined, lib.version = it.version, lib.code = it.content, lib));
         });
@@ -810,6 +839,7 @@ rsp.prototype = (ref$ = Object.create(Object.prototype), ref$.peekScope = functi
         return _fetch(ref, {
           method: 'GET'
         }).then(function(it){
+          reset();
           return lib.code = it;
         });
       }

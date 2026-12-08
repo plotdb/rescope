@@ -259,6 +259,15 @@ README documented a `rescope.cacheDump()` and a two argument `rescope.cache(url,
 Neither is in the source - `bundle` is the supported way to produce a cache file, and `cache` takes
 a single object.
 
+A library is fetched and run once, then served from the cache - including after its file is updated.
+To pick up the new version:
+
+    rsp.load(libs, ctx, true);       // forceFetch: fetch and run it again, then replace the cached one
+    rsp.purge({name: "lib"});        // or drop it ( id, lib object, or a list of them ) so the next load
+    rsp.purge();                     // fetches it again; with no argument, drops every lib of this loader
+
+The cached lib is kept until the new code arrives, so a failed refetch leaves the old one usable.
+
 ## Bundling
 
 To bundle, load `bundle.js` and use `bundle` API:
