@@ -334,6 +334,17 @@ rsp.prototype = Object.create(Object.prototype) <<<
     if @_cache[o.id] => return that
     return @_cache[o.id] = rsp.cache o
 
+  # drop cached libs so the next `load` fetches and runs them again ( e.g., after a file is updated ).
+  # `libs`: id, lib object or a list of them; all libs when omitted.
+  purge: (libs) ->
+    if !(libs?) => libs = [k for k of @_cache]
+    for o in (if Array.isArray(libs) => libs else [libs]) =>
+      id = if typeof(o) == \string => o else (o.id or rsp.id o)
+      delete @_cache[id]
+      delete rsp._cache[id]
+    # as the last expression, LiveScript compiles `delete` into a value that uglify drops along with the delete
+    return
+
   # the peek window. created on demand: a page whose libraries all carry a recorded `prop`
   # ( see `bundle` ) never needs one, and neither does `scope: 'with'`.
   ifr: ->
@@ -527,7 +538,7 @@ rsp.prototype = Object.create(Object.prototype) <<<
       node.src = url
       doc.body.appendChild node
 
-  # force-fetch: always refetch data
+  # force-fetch: always refetch data, and run it again instead of reusing the result of the previous run
   # only-fetch: totally ignore updating ctx part. for bundling.
   load: (libs, dctx = {}, force-fetch = false, only-fetch = false) ->
     libs = (if Array.isArray(libs) => libs else [libs]).map (o) ~> @cache o
@@ -566,10 +577,15 @@ rsp.prototype = Object.create(Object.prototype) <<<
           if !lib.url and !lib.resolved-url => lib.resolved-url = @_url lib
           return Promise.resolve!
         ref = @_ref(lib)
+        # reset only after the new code arrives, so a failed refetch keeps the lib usable
+        reset = ->
+          if force-fetch => for k in <[gen fprop prop propIniting propCached]> => delete lib[k]
+          return
         if ref.then => ref.then ~>
+          reset!
           lib.code = it.content
           @cache(lib <<< {id: undefined, version: it.version, code: it.content})
-        else _fetch ref, {method: \GET} .then -> lib.code = it
+        else _fetch ref, {method: \GET} .then -> reset!; lib.code = it
       Promise.all ps
         .then ~>
           if only-fetch => return

@@ -95,6 +95,31 @@ async function run() {
       eq(ctx.consumer && ctx.consumer.later(), 'provided', `node/${mode}: and still sees it after the load`);
     } catch (e) { ok(String(e).split('\n')[0].slice(0, 120), `node/${mode}: load order`); }
   }
+
+  // a lib updated on disk: a plain load keeps what it ran before, `forceFetch` fetches and runs
+  // it again ( it used to refetch the code but hand back the previous exports ), so does `purge`.
+  for (const mode of ['default', 'with']) {
+    rescope._cache = {}; rescope._ver = {map: {}, list: {}};
+    const dir = fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'rescope-'));
+    const file = require('path').join(dir, 'ver.js');
+    const write = n => fs.writeFileSync(file, `ver = {n: ${n}};`);
+    const rsp = new rescope({registry: o => file, scope: mode});
+    const get = (...a) => rsp.load([{name: 'ver'}], ...a).then(ctx => ctx.ver && ctx.ver.n);
+    try {
+      write(1);
+      eq(await get(), 1, `node/${mode}: reload - first load`);
+      write(2);
+      eq(await get(), 1, `node/${mode}: reload - plain load keeps the cached lib`);
+      eq(await get({}, true), 2, `node/${mode}: reload - forceFetch runs the new code`);
+      write(3);
+      rsp.purge({name: 'ver'});
+      eq(await get(), 3, `node/${mode}: reload - purge( lib ) drops the cached lib`);
+      write(4);
+      rsp.purge();
+      eq(await get(), 4, `node/${mode}: reload - purge() drops all`);
+    } catch (e) { ok(String(e).split('\n')[0].slice(0, 120), `node/${mode}: reload`); }
+    fs.rmSync(dir, {recursive: true, force: true});
+  }
 }
 
 module.exports = {run};
