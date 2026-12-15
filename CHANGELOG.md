@@ -1,5 +1,14 @@
 # Change Logs
 
+## v5.1.4
+
+ - fix bug: a library out of a bundle wasn't put into the peek window ( since v5.1.0, its exports are
+   known from the bundle so it isn't run there ), so a library after it in the same `load` that uses
+   it while loading failed in the peek - e.g., ctrlz reading `json0` ( "require is not defined" ),
+   quill-image-plus reading `Quill`. it is now run once in the peek window when a later library in
+   the batch has to be peeked.
+ - test: a library using a bundled one before it in the same load, while loading.
+
 ## v5.1.3
 
  - fix bug: `load( libs, ctx, forceFetch = true )` refetched the code but handed back the exports of
