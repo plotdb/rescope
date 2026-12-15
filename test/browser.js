@@ -125,6 +125,17 @@ async function run() {
       await page.close();
     }
 
+    // ---- the same, the first lib out of a bundle -------------------------------------------------
+    group('load order, bundled');
+    {
+      const {page} = await open();
+      const r = await call(page, 'loadOrderBundled');
+      for (const label of ['default', 'script']) {
+        eq(r[label].atLoad, 'provided', `${label}: a lib using a bundled one before it while loading`);
+      }
+      await page.close();
+    }
+
     // ---- a mode-less context under `with` ( what @plotdb/block passes ) ---------------------------
     group('with, through dualContext');
     {

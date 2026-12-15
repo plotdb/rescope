@@ -373,7 +373,9 @@ rsp.prototype = Object.create(Object.prototype) <<<
     lib = @cache lib
     # `prop` came from the bundle: the names are already known, so don't run the library here just
     # to rediscover them. `load` still compiles and runs it once, as usual.
-    if lib.prop-cached => return @_exports libs, idx + 1, ctx
+    # still, a library after it in this batch may use it while being peeked ( ctrlz reads `json0`,
+    # quill-image-plus reads `Quill` ), so then it has to be in the peek window too: run it there once.
+    if lib.prop-cached => return @_exports-cached libs, idx, ctx
     [hash, fprop, iw] = [{}, lib.fprop, @ifr!contentWindow]
     if !fprop =>
       lib <<< {fprop: fprop = {}, prop: {}, prop-initing: true}
@@ -429,6 +431,26 @@ rsp.prototype = Object.create(Object.prototype) <<<
     @_exports libs, idx + 1, ctx
     for k of fprop => iw[k] = hash[k]
     # NOTE we can only retrieve synchronously assigned props.
+
+  _exports-cached: (libs, idx, ctx) ->
+    lib = @cache libs[idx]
+    if !(lib.fprop or libs.slice(idx + 1).some(~> !(@cache it).prop-cached)) => return @_exports libs, idx + 1, ctx
+    [hash, iw] = [{}, @ifr!contentWindow]
+    for k of (lib.prop or {}) => hash[k] = iw[k]
+    if !lib.fprop =>
+      try
+        if lib.gen => lib.fprop = lib.gen.apply iw, [iw, iw, iw]
+        else
+          ev = -> iw.eval((lib.code or '').replace('"use strict";','') + rsp.source-url(lib.url or lib.id))
+          if @_script-element => rsp.pretend-script iw.document, lib, ev else ev!
+          lib.fprop = Object.fromEntries [[k, iw[k]] for k of (lib.prop or {})]
+      catch e
+        console.error "[@plotdb/rescope] Parse failed", lib{url, ns, name, version, path}
+        console.error "[@plotdb/rescope] with this error:", e
+        throw e
+    for k of lib.fprop => iw[k] = lib.fprop[k]; ctx[k] = lib.fprop[k]
+    @_exports libs, idx + 1, ctx
+    for k of hash => iw[k] = hash[k]
 
   # `with` puts every free identifier - `var` declarations included - through the proxy, so no name
   # has to be known in advance ( thus no peek ) and nothing has to be blanked on the host window.

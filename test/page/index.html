@@ -154,6 +154,26 @@ window.loadOrder = async function(){
   return out;
 };
 
+// ---- the same pair, the first one out of a bundle ---------------------------------------------
+// a bundled library isn't run to find its exports ( the bundle lists them ), but the next one in
+// the batch still reads it while being peeked - as ctrlz reads json0 - so it has to be there too.
+window.loadOrderBundled = async function(){
+  var out = {};
+  for (var i = 0; i < 2; i++) {
+    var opt = [{scope: 'default'}, {delivery: 'script'}][i];
+    var label = ['default', 'script'][i];
+    reset();
+    var code = await make(opt).bundle([{url: '/fixtures/provider.js'}]);
+    reset();
+    (0, eval)(code);
+    try {
+      var ctx = await make(opt).load([{url: '/fixtures/provider.js'}, {url: '/fixtures/dependent.js'}]);
+      out[label] = {atLoad: ctx.dependent && ctx.dependent.atLoad};
+    } catch (e) { out[label] = {error: String(e).slice(0, 140)} }
+  }
+  return out;
+};
+
 // ---- a context made without a mode, loaded under `with` ----------------------------------------
 // @plotdb/block hands `load` a `rescope.dualContext()` of its own, whose proxy has no mode. the
 // loader's scope has to win, or a UMD library's `window.x = ...` escapes to the host window.

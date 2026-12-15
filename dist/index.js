@@ -592,7 +592,7 @@ rsp.prototype = (ref$ = Object.create(Object.prototype), ref$.peekScope = functi
   }
   lib = this.cache(lib);
   if (lib.propCached) {
-    return this._exports(libs, idx + 1, ctx);
+    return this._exportsCached(libs, idx, ctx);
   }
   ref$ = [{}, lib.fprop, this.ifr().contentWindow], hash = ref$[0], fprop = ref$[1], iw = ref$[2];
   if (!fprop) {
@@ -670,6 +670,61 @@ rsp.prototype = (ref$ = Object.create(Object.prototype), ref$.peekScope = functi
   }
   this._exports(libs, idx + 1, ctx);
   for (k in fprop) {
+    results$.push(iw[k] = hash[k]);
+  }
+  return results$;
+}, ref$._exportsCached = function(libs, idx, ctx){
+  var lib, ref$, hash, iw, k, ev, e, this$ = this, results$ = [];
+  lib = this.cache(libs[idx]);
+  if (!(lib.fprop || libs.slice(idx + 1).some(function(it){
+    return !this$.cache(it).propCached;
+  }))) {
+    return this._exports(libs, idx + 1, ctx);
+  }
+  ref$ = [{}, this.ifr().contentWindow], hash = ref$[0], iw = ref$[1];
+  for (k in lib.prop || {}) {
+    hash[k] = iw[k];
+  }
+  if (!lib.fprop) {
+    try {
+      if (lib.gen) {
+        lib.fprop = lib.gen.apply(iw, [iw, iw, iw]);
+      } else {
+        ev = function(){
+          return iw.eval((lib.code || '').replace('"use strict";', '') + rsp.sourceUrl(lib.url || lib.id));
+        };
+        if (this._scriptElement) {
+          rsp.pretendScript(iw.document, lib, ev);
+        } else {
+          ev();
+        }
+        lib.fprop = Object.fromEntries((function(){
+          var results$ = [];
+          for (k in lib.prop || {}) {
+            results$.push([k, iw[k]]);
+          }
+          return results$;
+        }()));
+      }
+    } catch (e$) {
+      e = e$;
+      console.error("[@plotdb/rescope] Parse failed", {
+        url: lib.url,
+        ns: lib.ns,
+        name: lib.name,
+        version: lib.version,
+        path: lib.path
+      });
+      console.error("[@plotdb/rescope] with this error:", e);
+      throw e;
+    }
+  }
+  for (k in lib.fprop) {
+    iw[k] = lib.fprop[k];
+    ctx[k] = lib.fprop[k];
+  }
+  this._exports(libs, idx + 1, ctx);
+  for (k in hash) {
     results$.push(iw[k] = hash[k]);
   }
   return results$;
